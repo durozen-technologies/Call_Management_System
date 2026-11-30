@@ -249,8 +249,10 @@ services:
     environment:
       INTERNAL_BACKEND_URL: http://backend:4000
       INTERNAL_STORAGE_URL: http://staging-rustfs:9000
+    expose:
+      - "3000"
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+      - "${FRONTEND_PORT:-3050}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
