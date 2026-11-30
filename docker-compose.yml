@@ -244,14 +244,13 @@ services:
       aicall-staging: "1"
       traefik.enable: "true"
       traefik.docker.network: "dokploy-network"
-      traefik.http.routers.callassist-web.rule: "Host(`callassist.durozen.in`)"
-      traefik.http.routers.callassist-web.entrypoints: "web"
-      traefik.http.routers.callassist-secure.rule: "Host(`callassist.durozen.in`)"
-      traefik.http.routers.callassist-secure.entrypoints: "websecure"
-      traefik.http.routers.callassist-secure.tls: "true"
-      traefik.http.routers.callassist-secure.tls.certresolver: "letsencrypt"
-      traefik.http.services.callassist-secure.loadbalancer.server.port: "3000"
-      traefik.http.services.callassist-web.loadbalancer.server.port: "3000"
+      traefik.http.routers.callassist.rule: "Host(`callassist.durozen.in`)"
+      traefik.http.routers.callassist.entrypoints: "websecure"
+      traefik.http.routers.callassist.tls.certresolver: "letsencrypt"
+      traefik.http.services.callassist.loadbalancer.server.port: "3000"
+      traefik.http.routers.callassist-http.rule: "Host(`callassist.durozen.in`)"
+      traefik.http.routers.callassist-http.entrypoints: "web"
+      traefik.http.routers.callassist-http.service: "callassist"
     restart: unless-stopped
     depends_on:
       backend:
