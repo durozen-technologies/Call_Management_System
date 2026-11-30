@@ -4,14 +4,15 @@
 
 FROM node:24-slim AS build
 WORKDIR /app
+ARG CACHEBUST=20261130_05
 COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci
 COPY src ./src
-ARG BUILD_RELOAD=20261130_v2
 RUN npm run build
 
 FROM node:24-slim AS runtime
 WORKDIR /app
+ARG CACHEBUST=20261130_05
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
@@ -19,3 +20,4 @@ COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 4000
 CMD ["node", "dist/server.js"]
+
