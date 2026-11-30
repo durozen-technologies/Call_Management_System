@@ -26,6 +26,24 @@ loadPublicEnvFromRoot();
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async rewrites() {
+    const internalBackend = process.env.INTERNAL_BACKEND_URL || "http://backend:4000";
+    const internalStorage = process.env.INTERNAL_STORAGE_URL || "http://staging-rustfs:9000";
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${internalBackend}/api/:path*`,
+      },
+      {
+        source: "/health",
+        destination: `${internalBackend}/health`,
+      },
+      {
+        source: "/storage/:path*",
+        destination: `${internalStorage}/:path*`,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -1,5 +1,5 @@
 
-name: ai-call
+name: aicall-intel
 
 services:
   # ---------- Redis: stores background jobs for BullMQ ----------
@@ -82,7 +82,7 @@ services:
   staging-db:
     profiles: ["staging"]
     image: postgres:18
-    container_name: aicall-staging-pg
+    container_name: aicall-intel-pg
     labels:
       aicall-staging: "1"
     restart: unless-stopped
@@ -91,13 +91,15 @@ services:
     volumes:
       - staging_pgdata:/var/lib/postgresql
       - type: bind
-        source: ${STAGING_PG_PASSWORD_FILE:-C:/ai-call-staging/secrets/pg_admin_pw.txt}
+        source: ${STAGING_PG_PASSWORD_FILE:-./.secrets/pg_admin_pw.txt}
         target: /run/secrets/pg_pw
         read_only: true
         bind:
           create_host_path: false    # never invent a directory if the password file is missing: fail with a clear error instead
+    expose:
+      - "5432"
     ports:
-      - "127.0.0.1:56500:5432"
+      - "127.0.0.1:${DEV_DB_PORT:-56500}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 10s
@@ -108,13 +110,15 @@ services:
   staging-redis:
     profiles: ["staging"]
     image: redis:7.4-alpine
-    container_name: aicall-staging-redis
+    container_name: aicall-intel-redis
     labels:
       aicall-staging: "1"
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    expose:
+      - "6379"
     ports:
-      - "127.0.0.1:56501:6379"
+      - "127.0.0.1:${DEV_REDIS_PORT:-56501}:6379"
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
@@ -125,7 +129,7 @@ services:
   staging-rustfs:
     profiles: ["staging"]
     image: rustfs/rustfs:1.0.0-beta.8
-    container_name: aicall-staging-rustfs
+    container_name: aicall-intel-rustfs
     labels:
       aicall-staging: "1"
     restart: unless-stopped
@@ -138,9 +142,12 @@ services:
       RUSTFS_CONSOLE_ADDRESS: ":9001"
       RUSTFS_REGION: ${S3_REGION:-us-east-1}
       RUSTFS_OBS_LOGGER_LEVEL: warn
+    expose:
+      - "9000"
+      - "9001"
     ports:
-      - "127.0.0.1:9100:9000"   # S3 API as seen from this computer (the browser plays audio from here)
-      - "127.0.0.1:9101:9001"   # web console
+      - "127.0.0.1:${DEV_S3_API_PORT:-9100}:9000"   # S3 API
+      - "127.0.0.1:${DEV_S3_CONSOLE_PORT:-9101}:9001"   # web console
     volumes:
       - staging_rustfs_data:/data
     healthcheck:
@@ -153,7 +160,7 @@ services:
   staging-storage-init:
     profiles: ["staging"]
     image: amazon/aws-cli:2.27.0
-    container_name: aicall-staging-storage-init
+    container_name: aicall-intel-storage-init
     depends_on:
       staging-rustfs:
         condition: service_healthy
@@ -174,14 +181,13 @@ services:
     restart: "no"
 
   # ---------- Backend API (Node.js, built from backend/Dockerfile) ----------
-  # Inside Docker it reaches the other services by their service names. S3_ENDPOINT is the address the API uses itself; S3_PUBLIC_ENDPOINT
-  # is the address only used to sign playback links, because the BROWSER must reach the storage on the published port (9100).
+  # Connected INTERNALLY. Does not bind to host port 4000 so it never clashes with other backends.
   backend:
     profiles: ["staging"]
     build:
       context: ./backend
     image: ai-call-backend:staging
-    container_name: aicall-staging-backend
+    container_name: aicall-intel-backend
     labels:
       aicall-staging: "1"
     restart: unless-stopped
@@ -221,8 +227,8 @@ services:
       REDIS_HOST: staging-redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-    ports:
-      - "127.0.0.1:4000:4000"
+    expose:
+      - "4000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -231,23 +237,26 @@ services:
       start_period: 15s
 
   # ---------- Frontend (Next.js, built from frontend/Dockerfile) ----------
+  # Public entrypoint for Dokploy. Proxies API and audio internally to backend/RustFS.
   frontend:
     profiles: ["staging"]
     build:
       context: ./frontend
       args:
-        # The address the BROWSER uses for the API (written into the page code at build time).
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:4000}
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
     image: ai-call-frontend:staging
-    container_name: aicall-staging-frontend
+    container_name: aicall-intel-frontend
     labels:
       aicall-staging: "1"
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
+    environment:
+      INTERNAL_BACKEND_URL: http://backend:4000
+      INTERNAL_STORAGE_URL: http://staging-rustfs:9000
     ports:
-      - "127.0.0.1:3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
@@ -255,13 +264,14 @@ services:
       retries: 10
       start_period: 20s
 
-# Named Docker volumes (stored inside Docker, NOT in your OneDrive folder,
-# so OneDrive does not try to sync database/audio files).
+networks:
+  default:
+    name: aicall_intel_network
+
 volumes:
   redis_data:
   rustfs_data:
-  # The staging volumes keep the names the setup script gave them, so existing data is reused as it is.
   staging_pgdata:
-    name: aicall-staging-pgdata
+    name: aicall_intel_pgdata
   staging_rustfs_data:
-    name: aicall-staging-rustfs-data
+    name: aicall_intel_rustfs_data

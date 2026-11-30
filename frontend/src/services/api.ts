@@ -53,16 +53,19 @@ export class ApiError extends Error {
   }
 }
 
-/** The configured base address without a trailing slash. Throws ApiConfigurationError if unusable. */
+/** The configured base address without a trailing slash. Defaults to relative ("") when not set. */
 export function getApiBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (raw === undefined || raw.trim() === "") {
-    throw new ApiConfigurationError();
+  if (raw === undefined || raw.trim() === "" || raw.trim() === "/") {
+    return "";
   }
   let url: URL;
   try {
     url = new URL(raw.trim());
   } catch {
+    if (raw.trim().startsWith("/")) {
+      return raw.trim().replace(/\/+$/, "");
+    }
     throw new ApiConfigurationError();
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
