@@ -242,6 +242,16 @@ services:
     container_name: aicall-intel-frontend
     labels:
       aicall-staging: "1"
+      traefik.enable: "true"
+      traefik.docker.network: "dokploy-network"
+      traefik.http.routers.callassist-web.rule: "Host(`callassist.durozen.in`)"
+      traefik.http.routers.callassist-web.entrypoints: "web"
+      traefik.http.routers.callassist-secure.rule: "Host(`callassist.durozen.in`)"
+      traefik.http.routers.callassist-secure.entrypoints: "websecure"
+      traefik.http.routers.callassist-secure.tls: "true"
+      traefik.http.routers.callassist-secure.tls.certresolver: "letsencrypt"
+      traefik.http.services.callassist-secure.loadbalancer.server.port: "3000"
+      traefik.http.services.callassist-web.loadbalancer.server.port: "3000"
     restart: unless-stopped
     depends_on:
       backend:
@@ -251,8 +261,6 @@ services:
       INTERNAL_STORAGE_URL: http://staging-rustfs:9000
     expose:
       - "3000"
-    ports:
-      - "${FRONTEND_PORT:-3050}:3000"
     networks:
       - default
       - dokploy-network
