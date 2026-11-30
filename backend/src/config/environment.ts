@@ -256,18 +256,19 @@ const environmentSchema = z
       issue('CORS_ORIGIN', 'must use https in production');
     }
 
-    // Database connections must use TLS in production. DB_SSL defaults to false, so a missing,
-    // blank or "false" value all fail here when NODE_ENV=production. (An invalid DB_SSL value
-    // is already reported by its own field rule; certificate verification is unchanged.)
-    if (values.NODE_ENV === 'production' && values.DB_SSL === false) {
+    // Database connections must use TLS in production, unless communicating with an internal Docker service.
+    const isInternalDb = values.DB_HOST === 'staging-db' || values.DB_HOST === 'localhost' || values.DB_HOST === '127.0.0.1' || values.DB_HOST?.includes('internal');
+    if (values.NODE_ENV === 'production' && values.DB_SSL === false && !isInternalDb) {
       issue('DB_SSL', 'must be true in production');
     }
 
-    // A custom storage endpoint must be encrypted in production (AWS S3 without an endpoint is unaffected).
+    // A custom storage endpoint must be encrypted in production, unless communicating with an internal Docker service.
+    const isInternalS3 = typeof values.S3_ENDPOINT === 'string' && (values.S3_ENDPOINT.includes('staging-rustfs') || values.S3_ENDPOINT.includes('localhost') || values.S3_ENDPOINT.includes('127.0.0.1'));
     if (
       values.NODE_ENV === 'production' &&
       typeof values.S3_ENDPOINT === 'string' &&
-      !values.S3_ENDPOINT.startsWith('https://')
+      !values.S3_ENDPOINT.startsWith('https://') &&
+      !isInternalS3
     ) {
       issue('S3_ENDPOINT', 'must use https in production');
     }

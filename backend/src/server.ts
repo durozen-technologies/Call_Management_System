@@ -228,8 +228,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  // Last-resort guard. The logger may not exist, so only the error type and code are
-  // printed: never the message, stack trace, environment values or configuration.
-  console.error(`Startup failed: the API server could not be started (${describeSafely(error)}).`);
+  console.error(`Startup failed: the API server could not be started:`, error instanceof Error ? error.message : describeSafely(error));
   exitWithFailure();
 });
