@@ -206,7 +206,7 @@ async function main(): Promise<void> {
     exitWithFailure();
   });
 
-  server.listen(env.port, () => {
+  server.listen(env.port, '0.0.0.0', () => {
     logger.info({ port: env.port, environment: env.nodeEnv }, 'API server started');
   });
 

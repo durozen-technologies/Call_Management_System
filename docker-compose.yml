@@ -228,7 +228,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 15s
+      start_period: 30s
 
   # ---------- Frontend (Next.js, built from frontend/Dockerfile) ----------
   # Public entrypoint for Dokploy. Proxies API and audio internally to backend/RustFS.
