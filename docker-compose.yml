@@ -87,15 +87,9 @@ services:
       aicall-staging: "1"
     restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD_FILE: /run/secrets/pg_pw   # only used when the data folder is empty (first start)
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DB_PLATFORM_PASSWORD}}
     volumes:
       - staging_pgdata:/var/lib/postgresql
-      - type: bind
-        source: ${STAGING_PG_PASSWORD_FILE:-./.secrets/pg_admin_pw.txt}
-        target: /run/secrets/pg_pw
-        read_only: true
-        bind:
-          create_host_path: false    # never invent a directory if the password file is missing: fail with a clear error instead
     expose:
       - "5432"
     ports:
