@@ -4,10 +4,10 @@
 
 FROM node:24-slim AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci
-COPY tsconfig.json ./
 COPY src ./src
+ARG BUILD_RELOAD=20261130_v2
 RUN npm run build
 
 FROM node:24-slim AS runtime
