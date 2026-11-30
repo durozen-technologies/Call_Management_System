@@ -4,7 +4,7 @@
 
 FROM node:24-slim AS build
 WORKDIR /app
-ARG CACHEBUST=20261130_05
+ARG CACHEBUST=20261130_06
 COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci
 COPY src ./src
@@ -12,7 +12,7 @@ RUN npm run build
 
 FROM node:24-slim AS runtime
 WORKDIR /app
-ARG CACHEBUST=20261130_05
+ARG CACHEBUST=20261130_06
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist

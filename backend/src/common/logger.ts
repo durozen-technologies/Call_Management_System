@@ -357,11 +357,15 @@ function createLogger(): Logger {
   };
 
   if (nodeEnv === 'development') {
-    // pino-pretty is a development-only dependency; it is never loaded in production.
-    options.transport = {
-      target: 'pino-pretty',
-      options: { colorize: true, translateTime: 'SYS:standard', ignore: 'pid,hostname' },
-    };
+    try {
+      import.meta.resolve('pino-pretty');
+      options.transport = {
+        target: 'pino-pretty',
+        options: { colorize: true, translateTime: 'SYS:standard', ignore: 'pid,hostname' },
+      };
+    } catch {
+      // pino-pretty is not installed or available; fallback to standard JSON output.
+    }
   }
 
   return pino(options);

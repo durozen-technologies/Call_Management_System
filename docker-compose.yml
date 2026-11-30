@@ -195,7 +195,7 @@ services:
       staging-storage-init:
         condition: service_completed_successfully
     environment:
-      NODE_ENV: ${NODE_ENV:-development}
+      NODE_ENV: ${NODE_ENV:-production}
       PORT: "4000"
       CORS_ORIGIN: ${CORS_ORIGIN:-https://callassist.durozen.in}
       DB_HOST: staging-db
