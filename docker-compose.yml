@@ -264,6 +264,8 @@ services:
       context: ./frontend
       args:
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
+        INTERNAL_BACKEND_URL: http://aicall-intel-backend:4000
+        INTERNAL_STORAGE_URL: http://aicall-intel-rustfs:9000
     image: ai-call-frontend:staging
     container_name: aicall-intel-frontend
     labels:
@@ -282,8 +284,8 @@ services:
       backend:
         condition: service_started
     environment:
-      INTERNAL_BACKEND_URL: http://backend:4000
-      INTERNAL_STORAGE_URL: http://staging-rustfs:9000
+      INTERNAL_BACKEND_URL: http://aicall-intel-backend:4000
+      INTERNAL_STORAGE_URL: http://aicall-intel-rustfs:9000
     expose:
       - "3000"
     networks:
