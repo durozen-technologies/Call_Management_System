@@ -4,9 +4,8 @@ set -eu
 DB_HOST="${DB_HOST:-staging-db}"
 DB_PORT="${DB_PORT:-5432}"
 DB_NAME="${DB_NAME:-ai_call_staging}"
-SUPER_ADMIN_EMAIL="${SUPER_ADMIN_EMAIL:-founder@durozen.in}"
 
-echo "=== [1/6] Waiting for PostgreSQL at ${DB_HOST}:${DB_PORT} ==="
+echo "=== [1/5] Waiting for PostgreSQL at ${DB_HOST}:${DB_PORT} ==="
 export PGPASSWORD="${POSTGRES_PASSWORD}"
 
 until pg_isready -h "${DB_HOST}" -p "${DB_PORT}" -U postgres; do
@@ -14,7 +13,7 @@ until pg_isready -h "${DB_HOST}" -p "${DB_PORT}" -U postgres; do
   sleep 2
 done
 
-echo "=== [2/6] Setting up required cluster roles ==="
+echo "=== [2/5] Setting up required cluster roles ==="
 psql -X -h "${DB_HOST}" -p "${DB_PORT}" -U postgres -d postgres -v ON_ERROR_STOP=1 << 'EOF'
 DO $$
 BEGIN
@@ -63,7 +62,7 @@ BEGIN
 END $$;
 EOF
 
-echo "=== [3/6] Ensuring database ${DB_NAME} exists and normalizing ownership ==="
+echo "=== [3/5] Ensuring database ${DB_NAME} exists and normalizing ownership ==="
 DB_EXISTS=$(psql -X -h "${DB_HOST}" -p "${DB_PORT}" -U postgres -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'")
 if [ "$DB_EXISTS" != "1" ]; then
   echo "Creating database ${DB_NAME}..."
@@ -136,7 +135,7 @@ BEGIN
 END $$;
 EOF
 
-echo "=== [4/6] Running schema migrations on ${DB_NAME} ==="
+echo "=== [4/5] Running schema migrations on ${DB_NAME} ==="
 PGPASSWORD="${DB_APP_PASSWORD}" psql -X -h "${DB_HOST}" -p "${DB_PORT}" -U m1s_migrator -d "${DB_NAME}" -v ON_ERROR_STOP=1 << 'EOF'
 CREATE TABLE IF NOT EXISTS public._dokploy_migrations (
     filename VARCHAR(255) PRIMARY KEY,
@@ -177,7 +176,7 @@ for mig_file in $(find /app/database/migrations -name "*.sql" | sort); do
   fi
 done
 
-echo "=== [5/6] Ensuring reference roles and lookup permissions ==="
+echo "=== [5/5] Ensuring reference roles and lookup permissions ==="
 export PGPASSWORD="${POSTGRES_PASSWORD}"
 psql -X -h "${DB_HOST}" -p "${DB_PORT}" -U postgres -d "${DB_NAME}" -v ON_ERROR_STOP=1 << 'EOF'
 INSERT INTO public.roles (role_code, role_name, description) VALUES
@@ -202,50 +201,4 @@ END $$;
 REVOKE CREATE ON SCHEMA public FROM m1s_lookup_owner;
 EOF
 
-echo "=== [6/6] Creating / Updating Super Admin user ${SUPER_ADMIN_EMAIL} ==="
-psql -X -h "${DB_HOST}" -p "${DB_PORT}" -U postgres -d "${DB_NAME}" -v ON_ERROR_STOP=1 \
-     -v sa_email="${SUPER_ADMIN_EMAIL}" \
-     -v sa_hash="${SUPER_ADMIN_PASSWORD_HASH}" << 'EOF'
-SELECT set_config('init.sa_email', :'sa_email', false),
-       set_config('init.sa_hash', :'sa_hash', false);
-
-DO $$
-DECLARE
-  v_email text := lower(btrim(current_setting('init.sa_email')));
-  v_hash text := current_setting('init.sa_hash');
-  v_role_id BIGINT;
-  v_user_id BIGINT;
-BEGIN
-  SELECT role_id INTO v_role_id FROM public.roles WHERE role_code = 'SUPER_ADMIN';
-
-  SELECT user_id INTO v_user_id FROM public.users WHERE lower(email) = v_email AND organization_id IS NULL;
-
-  IF v_user_id IS NULL THEN
-    INSERT INTO public.users (
-      organization_id,
-      role_id,
-      full_name,
-      email,
-      password_hash,
-      status
-    ) VALUES (
-      NULL,
-      v_role_id,
-      'Founder',
-      v_email,
-      v_hash,
-      'active'
-    );
-    RAISE NOTICE 'Created Super Admin: %', v_email;
-  ELSE
-    UPDATE public.users
-    SET password_hash = v_hash,
-        status = 'active',
-        role_id = v_role_id
-    WHERE user_id = v_user_id;
-    RAISE NOTICE 'Updated Super Admin password for: %', v_email;
-  END IF;
-END $$;
-EOF
-
-echo "=== Database initialization and Super Admin provisioning completed successfully! ==="
+echo "=== Database initialization completed successfully! ==="

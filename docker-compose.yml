@@ -174,7 +174,7 @@ services:
         fi
     restart: "no"
 
-  # ---------- One-time job: database schema migrations, roles, and Super Admin provisioning ----------
+  # ---------- One-time job: database schema migrations and roles ----------
   staging-db-init:
     profiles: ["staging"]
     build:
@@ -195,8 +195,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DB_PLATFORM_PASSWORD}}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD}
       DB_PLATFORM_PASSWORD: ${DB_PLATFORM_PASSWORD}
-      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-founder@durozen.in}
-      SUPER_ADMIN_PASSWORD_HASH: "$$argon2id$$v=19$$m=19456,t=2,p=1$$sprsNFgbTL98LXalDqAIEQ$$ZkqbKrlzlsALoe9dx5Yvf2JdlgE5vJKh8DWWmMHS2Uw"
 
   # ---------- Backend API (Node.js, built from backend/Dockerfile) ----------
   # Connected INTERNALLY. Does not bind to host port 4000 so it never clashes with other backends.
